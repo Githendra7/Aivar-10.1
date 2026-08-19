@@ -1,0 +1,76 @@
+name: Deploy AI Agent & Policy
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  validate-and-deploy:
+    runs-on: ubuntu-latest
+    
+    # Bonus: Require manual approval for 'prod' environment deployments
+    environment: 
+      name: ${{ github.ref == 'refs/heads/main' && 'prod' || 'dev' }}
+    
+    steps:
+      # 1. Checkout the code
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      # 2. Set up Python
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # 3. Validate the Policy (FAILS THE BUILD IF INVALID)
+      - name: Validate Policy YAML
+        run: |
+          pip install pyyaml jsonschema
+          python validate_policy.py
+
+      # 4. Configure AWS Credentials
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      # 5. Deploy Enforcement Proxy
+      - name: Deploy Enforcement Proxy
+        run: |
+          pip install requests pyyaml boto3 -t proxy_lambda/
+          cd proxy_lambda
+          zip -r ../proxy_lambda.zip .
+          cd ..
+          aws lambda update-function-code --function-name EnforcementProxy --zip-file fileb://proxy_lambda.zip
+
+      # 6. Deploy Sample AI Agent
+      - name: Deploy Sample AI Agent
+        run: |
+          cd agent_lambda
+          zip -r ../agent_lambda.zip .
+          cd ..
+          aws lambda update-function-code --function-name SampleAIAgent --zip-file fileb://agent_lambda.zip
+
+      # 7. Register Policy with Git Commit SHA
+      - name: Register Policy to Runtime
+        run: |
+          # Dynamically find the Registry API ID
+          REGISTRY_API_ID=$(aws apigatewayv2 get-apis --query "Items[?Name=='PolicyRegistryAPI'].ApiId" --output text)
+          REGION=${{ secrets.AWS_REGION }}
+          REGISTRY_URL="https://$REGISTRY_API_ID.execute-api.$REGION.amazonaws.com/policies"
+          
+          # Read policy.yaml and send it with the current GitHub Commit SHA
+          POLICY_CONTENT=$(cat policy.yaml | python3 -c 'import sys, json; print(json.dumps(sys.stdin.read()))')
+          
+          curl -X POST "$REGISTRY_URL" \
+          -H "Content-Type: application/json" \
+          -d "{\"agent_id\": \"customer-support-agent-v1\", \"commit_sha\": \"${{ github.sha }}\", \"policy_content\": $POLICY_CONTENT}"
+          
+          echo "✅ Policy registered successfully for commit: ${{ github.sha }}"
