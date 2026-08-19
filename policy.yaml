@@ -1,0 +1,20 @@
+agent_id: "customer-support-agent-v1"
+approved_models:
+  - "amazon.titan-text-lite-v1"
+allowed_tools:
+  - name: "crm_lookup"
+    scope: "read"
+  - name: "send_email"
+    scope: "internal_only"
+guardrail_rules:
+  - id: "block_pii"
+    action: "block"
+  - id: "log_confidential"
+    action: "log_and_allow"
+hitl_thresholds:
+  risk_score_trigger: 0.8
+  external_domain_email: true
+data_retention_days: 90
+regulatory_tags:
+  - "EU_AI_ACT"
+  - "SOC2"

@@ -1,0 +1,101 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "required": [
+        "agent_id",
+        "approved_models",
+        "allowed_tools",
+        "guardrail_rules",
+        "hitl_thresholds",
+        "data_retention_days",
+        "regulatory_tags"
+    ],
+    "properties": {
+        "agent_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Unique identifier for the agent"
+        },
+        "approved_models": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            },
+            "minItems": 1,
+            "description": "List of allowed LLM model IDs"
+        },
+        "allowed_tools": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": [
+                    "name",
+                    "scope"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "scope": {
+                        "type": "string",
+                        "enum": [
+                            "read",
+                            "write",
+                            "internal_only",
+                            "none"
+                        ]
+                    }
+                }
+            }
+        },
+        "guardrail_rules": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "action"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "action": {
+                        "type": "string",
+                        "enum": [
+                            "block",
+                            "require_hitl",
+                            "log_and_allow"
+                        ]
+                    }
+                }
+            }
+        },
+        "hitl_thresholds": {
+            "type": "object",
+            "properties": {
+                "risk_score_trigger": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                },
+                "external_domain_email": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "data_retention_days": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many days to keep audit logs"
+        },
+        "regulatory_tags": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            },
+            "minItems": 1,
+            "description": "Compliance frameworks this agent must adhere to"
+        }
+    }
+}
