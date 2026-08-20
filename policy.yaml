@@ -1,4 +1,3 @@
-agent_id: "customer-support-agent-v1"
 approved_models:
   - "amazon.titan-text-lite-v1"
 allowed_tools:
